@@ -1,0 +1,28 @@
+# --- Build output (use GitHub Releases instead) ---------------------------
+build/
+
+# --- Test artifacts -------------------------------------------------------
+test/out_*.csv
+test/out_*.csv.log
+test/full.log
+test/data/*.log
+*.log
+
+# --- AutoIt ---------------------------------------------------------------
+*.aut2exe
+*.a3x
+AutoIt3Wrapper.log
+
+# --- Editors --------------------------------------------------------------
+.vscode/
+.idea/
+*.sublime-*
+*.swp
+*~
+
+# --- Windows --------------------------------------------------------------
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk

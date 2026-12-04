@@ -1,0 +1,23 @@
+# ===========================================================================
+#  Line endings
+#  The converter writes CRLF and the test inputs are CRLF.
+#  Git must not rewrite them, or the tests will fail on checkout.
+# ===========================================================================
+* text=auto eol=crlf
+
+*.au3   text eol=crlf
+*.bat   text eol=crlf
+*.ps1   text eol=crlf
+*.md    text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+
+# Test data is byte-sensitive (Windows-1251 / UTF-8 mix). Never touch it.
+test/data/*.csv  -text
+*.csv            -text
+
+# Binary
+*.exe   binary
+*.png   binary
+*.ico   binary
+*.dll   binary

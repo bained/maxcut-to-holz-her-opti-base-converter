@@ -1,0 +1,4 @@
+Sep=;
+Type;Name;Length;Width;Quantity;Notes;Can Rotate (https://feature-panel-rotation.maxcutsoftware.com);Material;Edging Length 1;Edging Length 2;Edging Width 1;Edging Width 2;Include Edging Thickness;Note 1;Note 2;Note 3;Note 4;Group;Report Tags;Import ID;Parent ID;Library Item Name;Holes Length 1;Holes Length 2;Holes Width 1;Holes Width 2;Grooving Length 1;Grooving Length 2;Grooving Width 1;Grooving Width 2;Material Tag;Edging Length 1 Tag;Edging Length 2 Tag;Edging Width 1 Tag;Edging Width 2 Tag;Apply Machining Charge;Long Expansion;Short Expansion;Include in Optimization
+Input Panel;A;720 mm;500 mm;1;;Never;H3322 ST17 Light Natural Rovato Oak;;;;;False;;;;;;;1;1;;;;;;;;;;;;;;;;0;0;True
+Input Panel;B;200 mm;600 mm;1;;Never;H3322 ST17 Light Natural Rovato Oak;;;;;False;;;;;;;2;2;;;;;;;;;;;;;;;;0;0;True
