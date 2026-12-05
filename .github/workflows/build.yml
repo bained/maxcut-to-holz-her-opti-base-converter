@@ -2,8 +2,11 @@ name: Build and release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -19,25 +22,48 @@ jobs:
       - name: Install AutoIt v3
         shell: pwsh
         run: |
+          # Extract the NSIS setup instead of running it. Installing silently
+          # proved unreliable on the runner (location varies, needs elevation),
+          # and extracting needs neither.
           $url = 'https://www.autoitscript.com/autoit3/files/archive/autoit/autoit-v3.3.16.1-setup.exe'
-          $out = Join-Path $env:RUNNER_TEMP 'autoit-setup.exe'
-          Write-Host "Downloading $url"
-          Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing
-          Write-Host 'Installing silently...'
-          Start-Process -FilePath $out -ArgumentList '/S' -Wait
-          Start-Sleep -Seconds 5
+          $setup = Join-Path $env:RUNNER_TEMP 'autoit-setup.exe'
+          Invoke-WebRequest -Uri $url -OutFile $setup -UseBasicParsing
+          Write-Host ("Downloaded {0:N0} bytes" -f (Get-Item $setup).Length)
 
-          $candidates = @(
-            'C:\Program Files (x86)\AutoIt3',
-            'C:\Program Files\AutoIt3'
-          )
-          $home = $candidates | Where-Object { Test-Path (Join-Path $_ 'Aut2Exe\Aut2exe.exe') } | Select-Object -First 1
-          if (-not $home) {
-            Get-ChildItem 'C:\Program Files*' -Directory | ForEach-Object { Write-Host $_.FullName }
-            throw 'AutoIt installation not found'
+          $aiHome = Join-Path $env:RUNNER_TEMP 'autoit'
+          if (Test-Path $aiHome) { Remove-Item $aiHome -Recurse -Force }
+          New-Item -ItemType Directory -Path $aiHome | Out-Null
+
+          # 7z ships with the windows-latest image
+          $sevenZip = "${env:ProgramFiles}\7-Zip\7z.exe"
+          if (-not (Test-Path $sevenZip)) { $sevenZip = '7z' }
+
+          Write-Host 'Extracting...'
+          & $sevenZip x $setup "-o$aiHome" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z failed with exit code $LASTEXITCODE" }
+
+          # Locate the compiler wherever it landed inside the extract
+          $hit = Get-ChildItem -Path $aiHome -Filter 'Aut2exe.exe' -Recurse -ErrorAction SilentlyContinue |
+                 Select-Object -First 1
+          if (-not $hit) {
+            Write-Host '--- extracted tree ---'
+            Get-ChildItem $aiHome -Recurse -Depth 2 -ErrorAction SilentlyContinue |
+              ForEach-Object { Write-Host ("  " + $_.FullName) }
+            throw 'Aut2exe.exe not found after extraction'
           }
-          Write-Host "AutoIt at $home"
-          "AUTOIT_HOME=$home" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+          $root = Split-Path $hit.DirectoryName -Parent
+          Write-Host "AutoIt root: $root"
+          Get-ChildItem $root -Filter '*.exe' | ForEach-Object { Write-Host ("  " + $_.Name) }
+
+          if (-not (Test-Path (Join-Path $root 'Include'))) {
+            throw "Include folder missing in $root"
+          }
+          if (-not (Test-Path (Join-Path $root 'Aut2Exe\Aut2exe.exe'))) {
+            throw "Aut2Exe missing in $root"
+          }
+
+          "AUTOIT_HOME=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Syntax check
         shell: pwsh
