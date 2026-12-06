@@ -6,6 +6,25 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Windows-1251 output was wrong on machines using the UTF-8 beta option.**
+  The Cyrillic header row came out as `;;пппппп;...` on any PC with
+  *"Beta: Use Unicode UTF-8 for worldwide language support"* enabled
+  (system ANSI code page 65001). The bytes were produced with `Chr()`, which
+  resolves through the system code page; they are now produced with
+  `Binary("0x..")`, which is independent of it. Output is byte-identical on
+  every machine and AutoIt version.
+
+### Changed
+
+- CI uses the current major of every action (`checkout@v7`, `cache@v6`,
+  `upload-artifact@v7`, `action-gh-release@v3`), all on Node 24. The Node 20
+  deprecation warning is gone.
+- The AutoIt setup download is cached, so the build no longer fails when
+  autoitscript.com is slow or unreachable.
+- `build.bat` and the test runner pick the newest portable AutoIt they find.
+
 ## [1.0.0] - 2026-12-04
 
 First public release.
