@@ -13,6 +13,15 @@ test/data/*.log
 *.a3x
 AutoIt3Wrapper.log
 
+# --- Secrets ---------------------------------------------------------------
+# Local GitHub token. NEVER commit this file.
+.gh_token
+*.token
+*.secret
+
+# --- Scratch / diagnostics ------------------------------------------------
+/_scratch/
+
 # --- Editors --------------------------------------------------------------
 .vscode/
 .idea/

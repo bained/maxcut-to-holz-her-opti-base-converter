@@ -894,13 +894,21 @@ Func _ReadTextLines($sPath)
 EndFunc
 
 ; Writes text encoded as Windows-1251, CRLF, no BOM. True on success.
+;
+; NOTE: do not build the bytes with Chr(). Chr(n) is interpreted through the
+; system ANSI code page (Opt("ACP")), so on a machine that has the
+; "Beta: Use Unicode UTF-8 for worldwide language support" option enabled
+; (ACP = 65001) Chr(0xC4) is not the byte 0xC4 but U+FFFD, and the whole file
+; turns into "?". Binary("0xC4") always yields the literal byte 0xC4,
+; independent of the locale. The OPTI-BASE file must be byte-exact.
 Func _WriteCp1251($sPath, $sText)
 	Local $bOut = Binary("")
 	Local $n = StringLen($sText)
 	For $i = 1 To $n
 		Local $u = AscW(StringMid($sText, $i, 1))
 		If $u < 0 Then $u += 65536
-		$bOut &= Binary(Chr(_ToCp1251($u)))
+		Local $iByte = _ToCp1251($u)
+		$bOut &= Binary("0x" & Hex($iByte, 2))
 	Next
 
 	Local $h = FileOpen($sPath, $FO_OVERWRITE + $FO_BINARY)

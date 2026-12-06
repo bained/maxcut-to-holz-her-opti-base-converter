@@ -42,6 +42,14 @@ including the two things that are easy to get wrong:
 | To build | [AutoIt v3](https://www.autoitscript.com/site/autoit/downloads/) |
 | To test | PowerShell 5.1+ (built into Windows) |
 
+> **Note on code pages.** The OPTI-BASE output is Windows-1251 and is written
+> with `Binary("0x..")`, never with `Chr()`. `Chr()` goes through the system
+> ANSI code page, so on a machine that has the Windows option
+> *"Beta: Use Unicode UTF-8 for worldwide language support"* enabled
+> (ACP = 65001) it silently produces `?` for every Cyrillic letter. The
+> current code is independent of both the AutoIt version and the system code
+> page, so builds are byte-identical everywhere.
+
 ---
 
 ## Quick start

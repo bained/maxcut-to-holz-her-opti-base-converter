@@ -17,7 +17,16 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
+
+      - name: Cache AutoIt setup
+        id: cache-autoit
+        uses: actions/cache@v5
+        with:
+          # The setup exe is ~10 MB and autoitscript.com is occasionally slow
+          # or down. Caching it keeps the build independent of that host.
+          path: ${{ runner.temp }}\autoit-setup.exe
+          key: autoit-v3.3.16.1-setup
 
       - name: Install AutoIt v3
         shell: pwsh
@@ -25,10 +34,14 @@ jobs:
           # Extract the NSIS setup instead of running it. Installing silently
           # proved unreliable on the runner (location varies, needs elevation),
           # and extracting needs neither.
-          $url = 'https://www.autoitscript.com/autoit3/files/archive/autoit/autoit-v3.3.16.1-setup.exe'
           $setup = Join-Path $env:RUNNER_TEMP 'autoit-setup.exe'
-          Invoke-WebRequest -Uri $url -OutFile $setup -UseBasicParsing
-          Write-Host ("Downloaded {0:N0} bytes" -f (Get-Item $setup).Length)
+          if (Test-Path $setup) {
+            Write-Host ("Using cached setup: {0:N0} bytes" -f (Get-Item $setup).Length)
+          } else {
+            $url = 'https://www.autoitscript.com/autoit3/files/archive/autoit/autoit-v3.3.16.1-setup.exe'
+            Invoke-WebRequest -Uri $url -OutFile $setup -UseBasicParsing
+            Write-Host ("Downloaded {0:N0} bytes" -f (Get-Item $setup).Length)
+          }
 
           $aiHome = Join-Path $env:RUNNER_TEMP 'autoit'
           if (Test-Path $aiHome) { Remove-Item $aiHome -Recurse -Force }
@@ -62,8 +75,19 @@ jobs:
           if (-not (Test-Path (Join-Path $root 'Aut2Exe\Aut2exe.exe'))) {
             throw "Aut2Exe missing in $root"
           }
+          # The test suite runs the .au3 through AutoIt3.exe, so a build that
+          # only ships the compiler would pass here and fail in "Run tests".
+          if (-not (Test-Path (Join-Path $root 'AutoIt3.exe'))) {
+            throw "AutoIt3.exe missing in $root"
+          }
+          if (-not (Test-Path (Join-Path $root 'Au3Check.exe'))) {
+            throw "Au3Check.exe missing in $root"
+          }
 
-          "AUTOIT_HOME=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          # PowerShell 7 writes a BOM with -Encoding utf8, and a BOM in the
+          # GITHUB_ENV file corrupts the variable name. Use utf8NoBOM so
+          # AUTOIT_HOME arrives as a clean value.
+          "AUTOIT_HOME=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8NoBOM -Append
 
       - name: Syntax check
         shell: pwsh
@@ -81,7 +105,7 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File test\run_tests.ps1
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: MaxCut2OptiBase
           path: build\MaxCut2OptiBase.exe
@@ -89,7 +113,7 @@ jobs:
 
       - name: Attach exe to release
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: build\MaxCut2OptiBase.exe
           fail_on_unmatched_files: true

@@ -8,7 +8,10 @@ REM  location.  Example:
 REM      set AUTOIT_HOME=C:\Program Files (x86)\AutoIt3
 REM ===========================================================================
 
-set "AUTOIT=V:\installed\autoit-v3"
+REM AutoIt location. Override with AUTOIT_HOME, otherwise use the newest
+REM portable copy present, falling back to the older one.
+set "AUTOIT=V:\installed\AutoIt_ v3.3.18.0"
+if not exist "%AUTOIT%\Aut2Exe\Aut2exe.exe" set "AUTOIT=V:\installed\autoit-v3"
 if not "%AUTOIT_HOME%"=="" set "AUTOIT=%AUTOIT_HOME%"
 
 set "SRC=%~dp0src\MaxCut2OptiBase.au3"
@@ -19,6 +22,14 @@ if not exist "%AUTOIT%\Aut2Exe\Aut2exe.exe" (
 	echo Set the AUTOIT_HOME environment variable to your AutoIt v3 folder.
 	exit /b 1
 )
+
+REM ===========================================================================
+REM  Note: no AutoIt version guard is needed.
+REM  src\MaxCut2OptiBase.au3 writes the Windows-1251 output with
+REM  Binary("0x..") instead of Chr(), so it is independent of both the
+REM  AutoIt version and the system ANSI code page. Builds are byte-identical
+REM  whether the machine uses ACP 1252 or the UTF-8 "Beta" option (ACP 65001).
+REM ===========================================================================
 
 if not exist "%~dp0build" mkdir "%~dp0build"
 

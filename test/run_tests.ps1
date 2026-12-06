@@ -11,9 +11,13 @@ $tool    = Join-Path $root 'src\MaxCut2OptiBase.au3'
 $input   = Join-Path $PSScriptRoot 'data\MaxCut_Export.csv'
 $outFile = Join-Path $PSScriptRoot 'out_test.csv'
 
-# AutoIt location: AUTOIT_HOME env var, else the default install path
+# AutoIt location: AUTOIT_HOME env var, else the newest known portable copy,
+# falling back to the older one so existing machines keep working.
 $autoit = $env:AUTOIT_HOME
-if ([string]::IsNullOrWhiteSpace($autoit)) { $autoit = 'V:\installed\autoit-v3' }
+if ([string]::IsNullOrWhiteSpace($autoit)) {
+    $candidates = @('V:\installed\AutoIt_ v3.3.18.0', 'V:\installed\autoit-v3')
+    $autoit = $candidates | Where-Object { Test-Path (Join-Path $_ 'AutoIt3.exe') } | Select-Object -First 1
+}
 $autoit = Join-Path $autoit 'AutoIt3.exe'
 
 $fail = 0
