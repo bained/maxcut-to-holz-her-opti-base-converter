@@ -17,11 +17,11 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Cache AutoIt setup
         id: cache-autoit
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           # The setup exe is ~10 MB and autoitscript.com is occasionally slow
           # or down. Caching it keeps the build independent of that host.
@@ -105,7 +105,7 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File test\run_tests.ps1
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: MaxCut2OptiBase
           path: build\MaxCut2OptiBase.exe
