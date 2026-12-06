@@ -6,6 +6,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-06
+
 ### Fixed
 
 - **Windows-1251 output was wrong on machines using the UTF-8 beta option.**
@@ -52,5 +54,6 @@ First public release.
 - Built with AutoIt v3 as a Windows GUI subsystem binary, so no console window
   appears. CLI mode writes its log to `<output>.log`.
 
-[Unreleased]: https://github.com/bained/maxcut-to-holz-her-opti-base-converter/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/bained/maxcut-to-holz-her-opti-base-converter/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/bained/maxcut-to-holz-her-opti-base-converter/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/bained/maxcut-to-holz-her-opti-base-converter/releases/tag/v1.0.0
