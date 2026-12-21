@@ -472,7 +472,7 @@ Func _ScanMaterials($sPath)
 	Next
 	If $iHdr < 0 Then Return SetError(1, 0, $aEmpty)
 
-	Local $aHdr = StringSplit($aLines[$iHdr], ";", 2)
+	Local $aHdr = _SplitFields($aLines[$iHdr])
 	If UBound($aHdr) < 12 Then Return SetError(1, 0, $aEmpty)
 
 	Local $iCType = _FindCol($aHdr, "Type", $MC_TYPE)
@@ -487,7 +487,7 @@ Func _ScanMaterials($sPath)
 	For $i = $iHdr + 1 To UBound($aLines) - 1
 		If StringStripWS($aLines[$i], 3) = "" Then ContinueLoop
 
-		Local $aF = StringSplit($aLines[$i], ";", 2)
+		Local $aF = _SplitFields($aLines[$i])
 		While UBound($aF) <= $iCIncl + 1
 			ReDim $aF[UBound($aF) + 1]
 			$aF[UBound($aF) - 1] = ""
@@ -549,7 +549,7 @@ Func _ConvertFile($sIn, $sOut, $sSheet, $sThick, $sEdge, $sClient, $sMaterial, B
 		Return $aRet
 	EndIf
 
-	Local $aHdr = StringSplit($aLines[$iHdr], ";", 2)
+	Local $aHdr = _SplitFields($aLines[$iHdr])
 	If UBound($aHdr) < 12 Then
 		$iErrCode = 2
 		_Log("ERROR: header has only " & UBound($aHdr) & " columns (need 12+).")
@@ -590,7 +590,7 @@ Func _ConvertFile($sIn, $sOut, $sSheet, $sThick, $sEdge, $sClient, $sMaterial, B
 	For $i = $iHdr + 1 To UBound($aLines) - 1
 		If StringStripWS($aLines[$i], 3) = "" Then ContinueLoop
 
-		Local $aF = StringSplit($aLines[$i], ";", 2)
+		Local $aF = _SplitFields($aLines[$i])
 		While UBound($aF) <= $iCIncl + 1
 			ReDim $aF[UBound($aF) + 1]
 			$aF[UBound($aF) - 1] = ""
@@ -756,11 +756,116 @@ EndFunc
 ; =============================================================================
 ;  HELPERS
 ; =============================================================================
+; Splits one CSV line on ';' into a 0-based array of field values.
+;
+; MaxCut exports come in two flavours:
+;   unquoted : Input Panel;np_vrl;1527 mm;347 mm;...
+;   quoted   : "Input Panel";"np_vrl, np_vrr";"1527 mm";"347 mm";...
+;
+; The quoted flavour is what MaxCut writes when a part name or note contains
+; a comma, and it is also what the Excel-friendly "Sep=;" export produces.
+; Without removing the surrounding quotes every field keeps them, so
+; Type reads as `"Input Panel"` and no row matches -- the converter reports
+; "no material found in this file" and writes 0 rows.
+;
+; Rules implemented (the RFC 4180 subset MaxCut actually emits):
+;   - a field may be wrapped in double quotes
+;   - "" inside a quoted field is a literal quote
+;   - a quoted field may contain ';' and ',' unchanged
+;   - whitespace outside the quotes is not significant
+Func _SplitFields($sLine)
+	Local $aOut[0]
+	Local $n = StringLen($sLine)
+	Local $i = 1
+
+	If $sLine = "" Then
+		ReDim $aOut[1]
+		$aOut[0] = ""
+		Return $aOut
+	EndIf
+
+	While $i <= $n + 1
+		Local $sField = ""
+
+		If $i <= $n And StringMid($sLine, $i, 1) = '"' Then
+			; --- quoted field -------------------------------------------
+			$i += 1
+			While $i <= $n
+				Local $c = StringMid($sLine, $i, 1)
+				If $c = '"' Then
+					If $i < $n And StringMid($sLine, $i + 1, 1) = '"' Then
+						$sField &= '"'
+						$i += 2
+					Else
+						$i += 1     ; closing quote
+						ExitLoop
+					EndIf
+				Else
+					$sField &= $c
+					$i += 1
+				EndIf
+			WEnd
+			; skip anything between the closing quote and the ';'
+			While $i <= $n And StringMid($sLine, $i, 1) <> ';'
+				$i += 1
+			WEnd
+		Else
+			; --- plain field --------------------------------------------
+			While $i <= $n And StringMid($sLine, $i, 1) <> ';'
+				$sField &= StringMid($sLine, $i, 1)
+				$i += 1
+			WEnd
+		EndIf
+
+		ReDim $aOut[UBound($aOut) + 1]
+		$aOut[UBound($aOut) - 1] = $sField
+
+		If $i > $n Then ExitLoop
+		$i += 1          ; step over the ';'
+		If $i > $n Then
+			; trailing ';' -> one empty trailing field
+			ReDim $aOut[UBound($aOut) + 1]
+			$aOut[UBound($aOut) - 1] = ""
+			ExitLoop
+		EndIf
+	WEnd
+
+	Return $aOut
+EndFunc
+
+; Looks a column up by header text. The comparison is *exact* first, then a
+; longest-match fallback, so that "Material" cannot be shadowed by the
+; later "Material Tag" column (a plain substring search would match it).
 Func _FindCol(ByRef $aHdr, $sNeedle, $iFallback)
-	Local $sN = StringLower($sNeedle)
+	Local $sN = StringLower(StringStripWS($sNeedle, 3))
+	Local $i
+
+	; 1) exact header match
 	For $i = 0 To UBound($aHdr) - 1
-		If StringInStr(StringLower($aHdr[$i]), $sN) > 0 Then Return $i
+		If StringLower(StringStripWS($aHdr[$i], 3)) = $sN Then Return $i
 	Next
+
+	; 2) exact match ignoring a trailing worksheet/format suffix
+	;    e.g. "Can Rotate (https://...)" for the needle "Can Rotate"
+	For $i = 0 To UBound($aHdr) - 1
+		Local $sH = StringLower(StringStripWS($aHdr[$i], 3))
+		If StringLeft($sH, StringLen($sN) + 1) = $sN & " " Then Return $i
+	Next
+
+	; 3) substring match, but pick the *shortest* header that contains the
+	;    needle, so "Material" wins over "Material Tag"
+	Local $iBest = -1, $iBestLen = 0
+	For $i = 0 To UBound($aHdr) - 1
+		Local $sH = StringLower(StringStripWS($aHdr[$i], 3))
+		If StringInStr($sH, $sN) > 0 Then
+			If $iBest < 0 Or StringLen($sH) < $iBestLen Then
+				$iBest = $i
+				$iBestLen = StringLen($sH)
+			EndIf
+		EndIf
+	Next
+	If $iBest >= 0 Then Return $iBest
+
 	Return $iFallback
 EndFunc
 

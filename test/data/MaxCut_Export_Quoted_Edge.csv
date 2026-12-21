@@ -1,0 +1,4 @@
+Sep=;
+"Type";"Name";"Length";"Width";"Quantity";"Notes";"Can Rotate";"Material";"Edging Length 1";"Edging Length 2";"Edging Width 1";"Edging Width 2";"Material Tag";"Include in Optimization"
+"Input Panel";"a ""quoted"" name";"100 mm";"50 mm";"1";"";"Never";"DEKOR X";"1";"";"";"";"TAGONLY";"True"
+"Input Panel";"d";"200 mm";"60 mm";"2";"";"AlwaysAllow";"DEKOR X";"";"1";"";"";"";"True"

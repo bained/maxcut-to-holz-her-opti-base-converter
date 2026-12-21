@@ -239,6 +239,111 @@ if (Test-Path $listLog) {
     Check "--list finds the white decor" ($lt -match 'W960') ''
 }
 
+# ===========================================================================
+#  Quoted CSV exports
+#  MaxCut also writes every field wrapped in double quotes:
+#      "Input Panel";"np_vrl, np_vrr";"1527 mm";...
+#  (this is what the Excel-friendly "Sep=;" export produces). The quotes used
+#  to survive the split, so Type read as '"Input Panel"', no row matched and
+#  the GUI said "no material found in this file". MaxCut_Export_Quoted.csv is
+#  a real-world export in that format (3 materials, 39 rows).
+# ===========================================================================
+$qIn = Join-Path $PSScriptRoot 'data\MaxCut_Export_Quoted.csv'
+Check "quoted input exists" (Test-Path $qIn) $qIn
+
+$qHashBefore = (Get-FileHash $qIn -Algorithm SHA256).Hash
+
+# --- --list on the quoted file --------------------------------------------
+$qListLog = $qIn + '.log'
+if (Test-Path $qListLog) { Remove-Item $qListLog -Force }
+& $autoit $tool '--list' $qIn 2>&1 | Out-Null
+Check "quoted --list exits 0" ($LASTEXITCODE -eq 0) "exit=$LASTEXITCODE"
+if (Test-Path $qListLog) {
+    $ql = Get-Content $qListLog -Raw
+    Check "quoted --list reports 3 materials" ($ql -match '3 material') $ql.Trim()
+    Check "quoted --list finds cashmere" ($ql -match 'cashmere') ''
+    Check "quoted --list finds H3146"    ($ql -match 'H3146')    ''
+    Check "quoted --list finds Fazer"    ($ql -match 'Fazer')    ''
+    Check "quoted --list reports no quotes" (-not ($ql -match '"')) $ql.Trim()
+}
+
+# --- convert every material of the quoted file ----------------------------
+$qExpected = @{ 'cashmere' = 12; 'H3146' = 24; 'Fazer' = 3 }
+$qTotal = 0
+foreach ($mat in @('cashmere', 'H3146', 'Fazer')) {
+    $qOut = Join-Path $PSScriptRoot ('out_quoted_' + $mat + '.csv')
+    if (Test-Path $qOut) { Remove-Item $qOut -Force }
+
+    & $autoit $tool $qIn $qOut '18' '2800x2070' '2' 'Luxor Client' $mat 2>&1 | Out-Null
+    Check "quoted [$mat] exit code 0" ($LASTEXITCODE -eq 0) "exit=$LASTEXITCODE"
+    if (-not (Test-Path $qOut)) { Check "quoted [$mat] output created" $false $qOut; continue }
+
+    $qRows = ([System.Text.Encoding]::GetEncoding(1251).GetString(
+        [System.IO.File]::ReadAllBytes($qOut))) -split "`r`n" | Where-Object { $_ -ne '' }
+
+    Check "quoted [$mat] $($qExpected[$mat]) data rows" `
+        (($qRows.Count - 2) -eq $qExpected[$mat]) "got $($qRows.Count - 2)"
+    $qTotal += ($qRows.Count - 2)
+
+    # no double quotes may survive anywhere in the output
+    Check "quoted [$mat] no stray quotes" (-not ($qRows -match '"')) ($qRows | Where-Object { $_ -match '"' })
+
+    # every data row (the two header rows are 0 and 1) must carry the
+    # sheet/thickness Mat and have exactly 13 columns
+    $qData = @($qRows[2..($qRows.Count - 1)])
+    $badMatQ = $qData | Where-Object { $_.Split(';').Count -ne 13 -or $_.Split(';')[1] -ne '2800x2070x18' }
+    Check "quoted [$mat] 13 cols + Mat on all rows" ($null -eq $badMatQ) ($badMatQ -join ' | ')
+}
+
+Check "quoted: all 39 source rows accounted for" ($qTotal -eq 39) "got $qTotal"
+
+# --- a part name containing commas must survive ---------------------------
+$qTopOut = Join-Path $PSScriptRoot 'out_quoted_H3146.csv'
+if (Test-Path $qTopOut) {
+    $qTop = (([System.Text.Encoding]::GetEncoding(1251).GetString(
+        [System.IO.File]::ReadAllBytes($qTopOut))) -split "`r`n" |
+        Where-Object { $_ -match 'p_top' })
+    Check "quoted: comma name preserved in Info2" `
+        (($null -ne $qTop) -and $qTop.Split(';')[11] -eq 'p_top, np_bottom, np_rzd, np_top') "$qTop"
+}
+
+# --- a quoted, empty material must read as '' not '""' --------------------
+# (guards the Material column against the later 'Material Tag' column)
+$qMisMat = $qData | Where-Object { $_.Split(';')[1] -ne '2800x2070x18' }
+Check "quoted: Material col not shadowed by Material Tag" ($null -eq $qMisMat) ($qMisMat -join ' | ')
+
+# --- escaped quotes ("") inside a quoted field ----------------------------
+# MaxCut_Export_Quoted_Edge.csv also has a "Material Tag" column holding
+# "TAGONLY", so it doubles as a check that "Material" is picked, not the tag.
+$eIn = Join-Path $PSScriptRoot 'data\MaxCut_Export_Quoted_Edge.csv'
+$eOut = Join-Path $PSScriptRoot 'out_quoted_edge.csv'
+if (Test-Path $eOut) { Remove-Item $eOut -Force }
+& $autoit $tool $eIn $eOut '18' '2800x2070' '0.8' 'C' 'DEKOR X' 2>&1 | Out-Null
+Check "quoted edge: exit code 0" ($LASTEXITCODE -eq 0) "exit=$LASTEXITCODE"
+if (Test-Path $eOut) {
+    $eRows = ([System.Text.Encoding]::GetEncoding(1251).GetString(
+        [System.IO.File]::ReadAllBytes($eOut))) -split "`r`n" | Where-Object { $_ -ne '' }
+    Check "quoted edge: 2 data rows" (($eRows.Count - 2) -eq 2) "got $($eRows.Count - 2)"
+
+    $e1 = $eRows | Where-Object { $_ -match 'quoted' }
+    Check "quoted edge: """" becomes a literal quote" `
+        (($null -ne $e1) -and $e1.Split(';')[11] -eq 'a "quoted" name') "$e1"
+    Check "quoted edge: Material column, not Material Tag" `
+        (($null -ne $e1) -and $e1.Split(';')[11] -notmatch 'TAGONLY') "$e1"
+    Check "quoted edge: Never -> 0, edge on KaVo only" `
+        (($null -ne $e1) -and $e1.Split(';')[5] -eq '0' -and $e1.Split(';')[6] -eq '0.8' -and `
+         $e1.Split(';')[7] -eq '') "$e1"
+
+    $e2 = $eRows | Where-Object { $_.Split(';')[11] -eq 'd' }
+    Check "quoted edge: AlwaysAllow -> 1, edge on KaHi only" `
+        (($null -ne $e2) -and $e2.Split(';')[5] -eq '1' -and $e2.Split(';')[6] -eq '' -and `
+         $e2.Split(';')[7] -eq '0.8') "$e2"
+}
+
+# --- input untouched -------------------------------------------------------
+$qHashAfter = (Get-FileHash $qIn -Algorithm SHA256).Hash
+Check "quoted input NOT modified" ($qHashBefore -eq $qHashAfter) "hash changed!"
+
 Write-Host ""
 if ($fail -eq 0) {
     Write-Host "ALL TESTS PASSED" -ForegroundColor Green

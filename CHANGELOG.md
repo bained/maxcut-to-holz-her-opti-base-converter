@@ -6,6 +6,31 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-21
+
+### Fixed
+
+- **A quoted MaxCut export produced "no material found in this file" and wrote
+  0 rows.** MaxCut also exports every field wrapped in double quotes
+  (`"Input Panel";"np_vrl, np_vrr";"1527 mm";...`) — the style produced by the
+  Excel-friendly `Sep=;` export. The quotes survived the `;` split, so `Type`
+  read as `"Input Panel"`, no row matched the `Input Panel` filter, and the
+  material dropdown stayed empty ("Material scan: no material found in this
+  file."). Fields are now parsed with a proper CSV splitter that strips the
+  surrounding quotes and turns `""` into a literal `"`.
+- **`Material` could be shadowed by the later `Material Tag` column.** The
+  header lookup used a plain substring search, so a file without a `Material`
+  column but with `Material Tag` resolved to the wrong column. The lookup now
+  tries an exact match first, then a trailing-suffix match
+  (`Can Rotate (https://...)`), then the shortest containing header.
+
+### Added
+
+- `test\data\MaxCut_Export_Quoted.csv` (a real-world 3-material, 39-row quoted
+  export) and `test\data\MaxCut_Export_Quoted_Edge.csv` (escaped quotes and a
+  `Material Tag` column), plus 29 assertions covering the quoted format
+  (42 -> 71 in total).
+
 ## [1.0.1] - 2026-12-06
 
 ### Fixed
@@ -54,6 +79,7 @@ First public release.
 - Built with AutoIt v3 as a Windows GUI subsystem binary, so no console window
   appears. CLI mode writes its log to `<output>.log`.
 
-[Unreleased]: https://github.com/bained/maxcut-to-holz-her-opti-base-converter/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/bained/maxcut-to-holz-her-opti-base-converter/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/bained/maxcut-to-holz-her-opti-base-converter/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/bained/maxcut-to-holz-her-opti-base-converter/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/bained/maxcut-to-holz-her-opti-base-converter/releases/tag/v1.0.0

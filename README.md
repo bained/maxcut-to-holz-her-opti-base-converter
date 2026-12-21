@@ -8,8 +8,9 @@ Written in **AutoIt v3**. Windows GUI for everyday use, command line for
 automation.
 
 ```
-MaxCut export (CSV, 39 columns, UTF-8)
+MaxCut export (CSV, 39 columns, UTF-8, quoted or unquoted fields)
   Input Panel;pm_Gryb.001;2531 mm;702 mm;1;...;Never;H3322 ST17...;1;...
+  "Input Panel";"pm_Gryb.001";"2531 mm";"702 mm";"1";...   (both are accepted)
                         |
                         v   MaxCut2OptiBase.exe
 OPTI-BASE cut list (13 columns, Windows-1251, CRLF, no BOM)
@@ -195,13 +196,16 @@ The build runs `Au3Check` first and stops on any error.
 test\run_tests.bat
 ```
 
-42 assertions against `test\data\MaxCut_Export.csv`, covering:
+71 assertions against `test\data\MaxCut_Export.csv`,
+`test\data\MaxCut_Export_Quoted.csv` and
+`test\data\MaxCut_Export_Quoted_Edge.csv`, covering:
 
 - encoding is Windows-1251 with no BOM, line endings are CRLF
 - 13 columns on the header rows and every data row
 - `Drehbar` mapping for every `Can Rotate` value
 - edge marking, client name, part name placement
 - material filtering (19 wood + 12 white = 31, nothing lost or duplicated)
+- **quoted** exports (3 materials, 39 rows) and escaped `""` quotes
 - the input file is byte-identical after a run (SHA-256)
 
 Set `AUTOIT_HOME` if AutoIt is not in the default location.
@@ -214,8 +218,12 @@ Set `AUTOIT_HOME` if AutoIt is not in the default location.
   if you need different edges per side, edit the output by hand.
 - **`Mat` is one string for the whole file** (`2800x2070x18`). Material *names*
   from MaxCut are not carried over — that is why conversion is per material.
-- **MaxCut column order is handled**, but exotic exports (multi-line fields,
-  quoted semicolons) are not.
+- **MaxCut column order is handled**, and so are both field styles MaxCut
+  writes — unquoted (`Input Panel;np_vrl;...`) and fully quoted
+  (`"Input Panel";"np_vrl, np_vrr";...`). Quotes are removed and `""` becomes a
+  literal `"`, so a part name may contain commas.
+- Multi-line fields (a part name with a real line break) are still not
+  supported: each record must be on one line, as MaxCut exports it.
 
 ---
 
